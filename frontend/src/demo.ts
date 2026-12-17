@@ -3,12 +3,12 @@ export function demo() {
   const end = now();
   const devices: Device[] = Array.from({ length: 48 }, (_, i) => ({
     device_id:
-      ["SW", "RT", "AP", "FW"][i < 22 ? 0 : i < 34 ? 1 : i < 44 ? 2 : 3] +
+      ["SW", "RT", "ONT", "FW"][i < 22 ? 0 : i < 34 ? 1 : i < 44 ? 2 : 3] +
       "-" +
       (i % 2 ? "EDGE" : "CORE") +
       "-" +
       String(i + 1).padStart(2, "0"),
-    type: i < 22 ? "switch" : i < 34 ? "router" : i < 44 ? "ap" : "firewall",
+    type: i < 22 ? "switch" : i < 34 ? "router" : i < 44 ? "ont" : "firewall",
     online: ![3, 24, 39].includes(i),
     last_seen: end - ([3, 24, 39].includes(i) ? i * 86 : i % 10),
     firmware: "2.4." + (i % 9),

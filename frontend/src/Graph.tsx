@@ -1,3 +1,4 @@
+import { memo } from "react";
 import {
   AreaChart,
   Area,
@@ -8,12 +9,12 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { chartRows, date, time, type Sample } from "./model.ts";
-export default function Graph({ history }: { history: Sample[] }) {
+function Graph({ history }: { history: Sample[] }) {
   return (
     <ResponsiveContainer width="100%" height="100%">
       <AreaChart
         data={chartRows(history)}
-        margin={{ top: 10, right: 24, left: 0, bottom: 0 }}
+        margin={{ top: 10, right: 38, left: 0, bottom: 0 }}
       >
         <defs>
           {["cpu", "ram"].map((k, i) => (
@@ -36,6 +37,7 @@ export default function Graph({ history }: { history: Sample[] }) {
           strokeDasharray="4 5"
         />
         <XAxis
+          tick={{ fill: "var(--muted)" }}
           type="number"
           domain={["dataMin", "dataMax"]}
           dataKey="ts"
@@ -46,6 +48,7 @@ export default function Graph({ history }: { history: Sample[] }) {
           tickMargin={10}
         />
         <YAxis
+          tick={{ fill: "var(--muted)" }}
           width={47}
           domain={[0, 100]}
           unit="%"
@@ -53,9 +56,11 @@ export default function Graph({ history }: { history: Sample[] }) {
           tickLine={false}
         />
         <Tooltip
+          wrapperClassName="glassTip"
+          cursor={{ stroke: "var(--muted)", strokeDasharray: "3 4" }}
           labelFormatter={(v) => date(Number(v))}
           contentStyle={{
-            background: "var(--paper)",
+            background: "var(--material)",
             borderRadius: 12,
             borderColor: "var(--border)",
           }}
@@ -65,12 +70,12 @@ export default function Graph({ history }: { history: Sample[] }) {
             key={k}
             name={k.toUpperCase()}
             unit="%"
-            type="linear"
+            type="monotoneX"
             dataKey={k}
             stroke={i ? "var(--green)" : "var(--purple)"}
             strokeWidth={2.2}
             dot={{
-              r: 1.6,
+              r: 1.4,
               strokeWidth: 0,
               fill: i ? "var(--green)" : "var(--purple)",
             }}
@@ -82,3 +87,5 @@ export default function Graph({ history }: { history: Sample[] }) {
     </ResponsiveContainer>
   );
 }
+
+export default memo(Graph);

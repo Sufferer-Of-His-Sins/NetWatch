@@ -33,6 +33,7 @@ export const prefs = z.object({
   interval: z.number().int().min(3).max(3600),
   theme: z.enum(["system", "light", "dark"]),
   motion: z.boolean(),
+  effects: z.enum(["full", "balanced", "minimal"]).default("full"),
 });
 export type Device = z.infer<typeof device>;
 export type Sample = z.infer<typeof sample>;
@@ -68,6 +69,7 @@ export const kinds: Record<string, string> = {
   Command_result: "Ответ агента",
 };
 export const types: Record<string, string> = {
+  ont: "ONT",
   switch: "Коммутатор",
   router: "Маршрутизатор",
   firewall: "Межсетевой экран",

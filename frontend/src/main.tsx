@@ -1,3 +1,6 @@
+import "./style.css";
+import { GlassSurface, Toast } from "./Glass";
+import "./spatial.css";
 import { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
@@ -15,7 +18,6 @@ import {
   RefreshCw,
   ArrowRight,
   Monitor,
-  Plug,
 } from "lucide-react";
 import {
   useClient,
@@ -27,12 +29,13 @@ import {
   refresh,
   choose,
   native,
+  problem,
 } from "./client";
 import { prefs, time } from "./model.ts";
 import { Overview, Machine, Journal } from "./Overview";
 import { Catalog, Detail, History, matches } from "./Devices";
 import "@fontsource-variable/inter";
-import "./style.css";
+
 const pages = ["Обзор", "Устройства", "Метрики", "События", "Настройки"];
 const icons = [LayoutDashboard, Server, ChartSpline, Radio, Settings2];
 function Settings({ home }: { home: () => void }) {
@@ -97,6 +100,19 @@ function Settings({ home }: { home: () => void }) {
             <button className="primary">
               {active ? "Сохранить" : "Подключиться"}
             </button>
+            {!active && (
+              <button
+                type="button"
+                onClick={() => {
+                  const v = values();
+                  if (!v.success) return N("Проверьте параметры");
+                  save(v.data);
+                  N("Сохранено");
+                }}
+              >
+                Сохранить
+              </button>
+            )}
             {active ? (
               <button
                 type="button"
@@ -122,7 +138,7 @@ function Settings({ home }: { home: () => void }) {
                     });
                     N("TCP-порт доступен");
                   } catch (e) {
-                    N(String(e));
+                    N(problem(e));
                   }
                 }}
               >
@@ -135,6 +151,19 @@ function Settings({ home }: { home: () => void }) {
       </section>
       <section>
         <h2>Оформление</h2>
+        <label>
+          Эффекты
+          <select
+            value={config.effects}
+            onChange={(e) =>
+              save(prefs.parse({ ...config, effects: e.target.value }))
+            }
+          >
+            <option value="full">Полные</option>
+            <option value="balanced">Умеренные</option>
+            <option value="minimal">Минимальные</option>
+          </select>
+        </label>
         <label>
           Тема
           <select
@@ -164,34 +193,10 @@ function Start({ settings }: { settings: () => void }) {
   const { config, status } = useClient(),
     waiting = status !== "Отключено";
   return (
-    <section className="start">
-      <svg viewBox="0 0 520 340" aria-hidden>
-        {Array.from({ length: 31 }, (_, i) => (
-          <path
-            key={i}
-            d={
-              "M0 " +
-              (195 + i * 5) +
-              " C165 " +
-              (180 - i * 5) +
-              " 195 " +
-              (35 + i * 10) +
-              " 310 " +
-              (120 + i * 4) +
-              " S440 " +
-              (350 - i * 10) +
-              " 545 " +
-              (95 - i * 3)
-            }
-            fill="none"
-            stroke="#c2e98c"
-            strokeOpacity=".64"
-          />
-        ))}
-      </svg>
+    <GlassSurface level="float" className="start">
       <div>
-        <Plug />
-        <h2>{waiting ? status + "…" : "Подключите сервер"}</h2>
+        <img src="/symbol.webp" width="82" alt="NetWatch" />
+        <h2>{waiting ? status + "…" : "Сервер NetWatch"}</h2>
         <p>
           {config.host} · порт {config.port}
         </p>
@@ -206,12 +211,13 @@ function Start({ settings }: { settings: () => void }) {
           <button onClick={settings}>Настройки</button>
         </div>
       </div>
-    </section>
+    </GlassSurface>
   );
 }
 function App() {
   const { config, status, devices, updated, error, unread, busy } = useClient();
   const current = useClient().selected;
+  const savedScroll = useRef(0);
   const [page, Page] = useState(0),
     [detail, DetailId] = useState(""),
     [mini, M] = useState(false),
@@ -236,6 +242,20 @@ function App() {
     if (!devices.some((d) => d.device_id === id))
       return Msg(id + " отсутствует в каталоге");
     Msg("");
+    savedScroll.current = window.scrollY;
+    const transition =
+      typeof document.startViewTransition === "function" &&
+      config.motion &&
+      config.effects !== "minimal" &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (transition) {
+      document.startViewTransition(() => {
+        choose(id);
+        DetailId(id);
+        window.scrollTo(0, 0);
+      });
+      return;
+    }
     choose(id);
     DetailId(id);
     window.scrollTo(0, 0);
@@ -259,11 +279,15 @@ function App() {
   }, []);
   const live = status === "В сети",
     demo = status === "Деморежим";
-  const indicator = (
+  const indicator = demo ? null : (
     <button
-      className={"indicator " + (live ? "good" : demo ? "warn" : "")}
+      className={
+        "indicator " +
+        (live ? "good" : status.includes("ключение") ? "reconnecting" : "")
+      }
       onClick={() => go(4)}
       title={status}
+      aria-label={status}
     >
       <i />
       <span>{status}</span>
@@ -279,26 +303,33 @@ function App() {
     <div
       className={
         "app " +
+        config.effects +
+        " " +
         (dark ? "dark " : "") +
         (mini ? "mini " : "") +
-        (config.motion ? "" : "still")
+        (config.motion && config.effects !== "minimal" ? "" : "still")
       }
     >
-      <aside>
+      <GlassSurface as="aside" level="float">
         <div className="brand">
-          <img src="/mark.svg" width="36" alt="NetWatch" />
+          <img src="/symbol.webp" width="36" alt="NetWatch" />
           <span>NetWatch</span>
           <button aria-label="Навигация" onClick={() => M(!mini)}>
             <PanelLeft />
           </button>
         </div>
         <nav>
+          <div
+            className="track"
+            style={{ transform: "translateY(" + page * 100 + "%)" }}
+          />
           {pages.map((name, i) => {
             const Icon = icons[i];
             return (
               <button
                 key={i}
                 title={name}
+                aria-label={name}
                 aria-current={page === i ? "page" : undefined}
                 onClick={() => go(i)}
               >
@@ -320,12 +351,12 @@ function App() {
             </button>
           </div>
         </footer>
-      </aside>
+      </GlassSurface>
       <main>
-        <header>
+        <GlassSurface as="header" level="float">
           <h1>{detail ? "Устройство" : pages[page]}</h1>
           <div
-            className="search"
+            className="search glass lens"
             onBlur={(e) => {
               if (!e.currentTarget.contains(e.relatedTarget)) Q("");
             }}
@@ -343,7 +374,7 @@ function App() {
             />
             <kbd>⌘ K</kbd>
             {search && (
-              <section>
+              <section className="glass lens">
                 {hits.map((d) => (
                   <button key={d.device_id} onClick={() => open(d.device_id)}>
                     <Machine d={d} />
@@ -363,7 +394,7 @@ function App() {
             <Bell />
             {unread > 0 && <em>{unread}</em>}
           </button>
-        </header>
+        </GlassSurface>
         {!!(message || error || (updated && !live && !demo)) && (
           <p role="alert" className="notice">
             {message || error}{" "}
@@ -373,18 +404,16 @@ function App() {
               : ""}
           </p>
         )}
-        <article key={page}>
+        {unread > 0 && (
+          <Toast key={unread} text={"Новые события · " + unread} />
+        )}
+        <article key={page} className={!updated && page !== 4 ? "welcome" : ""}>
           {page === 4 ? (
             <Settings home={() => go(0)} />
           ) : !updated ? (
             <>
               <Start settings={() => go(4)} />
-              <section className="trial">
-                <Monitor />
-                <div>
-                  <h2>Демонстрационный режим</h2>Изучите интерфейс на примере
-                  изолированной сети без подключения к серверу.
-                </div>
+              <div className="trial">
                 <button
                   onClick={() => {
                     preview();
@@ -393,12 +422,12 @@ function App() {
                 >
                   Открыть деморежим <ArrowRight />
                 </button>
-              </section>
+              </div>
             </>
           ) : (
             <>
               <div className="toolbar">
-                {demo ? "Демоданные на " : "Обновлено в "}
+                {demo ? "Демоданные · " : "Обновлено в "}
                 {time(updated)}
                 {live && (
                   <button
@@ -424,7 +453,15 @@ function App() {
               {detail &&
                 (devices.some((d) => d.device_id === detail) &&
                 detail === current ? (
-                  <Detail key={detail} back={() => DetailId("")} />
+                  <Detail
+                    key={detail}
+                    back={() => {
+                      DetailId("");
+                      requestAnimationFrame(() =>
+                        window.scrollTo(0, savedScroll.current),
+                      );
+                    }}
+                  />
                 ) : (
                   <button onClick={() => DetailId("")}>
                     Устройство отсутствует · Назад

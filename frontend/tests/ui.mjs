@@ -17,10 +17,16 @@ try {
     const click = (t) =>
       page.getByText(t, { exact: true }).first().click({ timeout: 4000 });
     const shot = async (name) => {
+      const tall = ["overview", "detail"].includes(name);
+      if (tall)
+        await page.setViewportSize({
+          width: 1440,
+          height: name === "overview" ? 1160 : 1640,
+        });
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(300);
       await page.screenshot({
-        fullPage: ["overview", "detail"].includes(name),
+        fullPage: false,
         path: "screenshots/" + theme + "-" + name + ".png",
       });
     };
@@ -65,13 +71,15 @@ try {
     await page.getByLabel("Состояние", { exact: true }).selectOption("false");
     await click("SW-EDGE-04");
     await shot("detail");
+    await page.setViewportSize({ width: 1440, height: 900 });
     await click("Назад");
     assert.equal(await page.locator("tbody tr").count(), 3);
     await page.keyboard.press("Control+k");
     await page.keyboard.type("CORE-01");
     await page.keyboard.press("Enter");
     await page.getByText("Сетевые порты").waitFor({ timeout: 3000 });
-    console.log(theme, [...new Set(issues)].slice(0, 4));
+    assert.deepEqual(issues, []);
+    console.log(theme, "ok");
   }
 } finally {
   await browser.close();

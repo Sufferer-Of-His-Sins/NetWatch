@@ -1,11 +1,14 @@
+import {
+  PeriodMenu,
+  Equipment,
+  GlassSurface,
+  NumberValue,
+  Empty,
+} from "./Glass";
 import { useState } from "react";
 import {
   ArrowUpRight,
   ChevronRight,
-  Server,
-  Router,
-  Wifi,
-  Shield,
   TriangleAlert,
   Check,
   Unplug,
@@ -33,19 +36,9 @@ export function Status({ d }: { d: Device }) {
   );
 }
 export function Machine({ d }: { d: Device }) {
-  const Icon =
-    d.type === "router"
-      ? Router
-      : d.type === "ap"
-        ? Wifi
-        : d.type === "firewall"
-          ? Shield
-          : Server;
   return (
     <span className="machine">
-      <b>
-        <Icon />
-      </b>
+      <Equipment type={d.type} />{" "}
       <strong>
         {d.device_id}
         <small>{label(d.type)}</small>
@@ -64,7 +57,7 @@ export function Events({
 }) {
   return (
     <>
-      {!rows.length && <p>Нет событий</p>}
+      {!rows.length && <Empty text="Нет событий" />}
       {rows.map((e, i) => {
         const down = e.kind === "device_down",
           ok = e.kind === "device_up",
@@ -102,7 +95,7 @@ export function MetricsChart({ fixed = false }: { fixed?: boolean } = {}) {
   return (
     <section className="chart">
       <h2>
-        Загрузка устройства
+        Нагрузка
         <select
           disabled={fixed}
           aria-label="Устройство"
@@ -123,18 +116,10 @@ export function MetricsChart({ fixed = false }: { fixed?: boolean } = {}) {
           <i style={{ background: "var(--purple)" }} />
           RAM <strong>{pct(last?.ram)}</strong>
         </span>
-        <select
-          aria-label="Период"
+        <PeriodMenu
           value={custom ? 0 : minutes}
-          onChange={(e) => choose(selected, +e.target.value, null)}
-        >
-          {custom && <option value={0}>Свой период</option>}
-          {[5, 15, 60, 360, 1440].map((m) => (
-            <option key={m} value={m}>
-              {m < 60 ? m + " мин" : m / 60 + " ч"}
-            </option>
-          ))}
-        </select>
+          onSelect={(m) => choose(selected, m, null)}
+        />
       </div>
       {history.length === 100 && (
         <p className="warn">
@@ -155,17 +140,38 @@ export function MetricsChart({ fixed = false }: { fixed?: boolean } = {}) {
     </section>
   );
 }
-function Gauge({ online, total }: { online: number; total: number }) {
+export function DeviceHealthIndicator({
+  online,
+  total,
+}: {
+  online: number;
+  total: number;
+}) {
   return (
     <div className="gauge">
       <svg viewBox="0 0 160 160" aria-hidden>
+        <defs>
+          <linearGradient
+            id="spectrum"
+            gradientUnits="userSpaceOnUse"
+            x1="80"
+            y1="5"
+            x2="80"
+            y2="21"
+          >
+            <stop stopColor="#c1fff4" />
+            <stop offset="1" stopColor="#72dfca" />
+          </linearGradient>
+        </defs>
         {Array.from({ length: 80 }, (_, i) => (
           <path
             key={i}
             transform={"rotate(" + 4.5 * i + " 80 80)"}
             d="M80 5V21"
             stroke={
-              i < Math.round((80 * online) / total) ? "#c2e98c" : "#565a53"
+              i < Math.round((80 * online) / total)
+                ? "url(#spectrum)"
+                : "#ffffff42"
             }
             strokeWidth="3"
           />
@@ -173,13 +179,15 @@ function Gauge({ online, total }: { online: number; total: number }) {
       </svg>
       <div>
         <strong>
-          {total
-            ? ((online * 100) / total).toLocaleString("ru", {
-                maximumFractionDigits: 1,
-              }) + "%"
-            : "—"}
+          {total ? (
+            <>
+              <NumberValue value={(online * 100) / total} digits={1} />%
+            </>
+          ) : (
+            "—"
+          )}
         </strong>
-        доступно
+        доступно{" "}
       </div>
     </div>
   );
@@ -197,7 +205,7 @@ export function Overview({
   const groups = Array.from(new Set(devices.map((d) => d.type)))
     .map((t) => [t, devices.filter((d) => d.type === t).length] as const)
     .sort((a, b) => b[1] - a[1]);
-  const colors = ["#aedc74", "#aa9de1", "#f6c580", "#78bdb2", "#a3acb9"];
+  const colors = ["#6997ef", "#ab90f2", "#51c5b6", "#edab76", "#a3acb9"];
   let angle = 0;
   const gradient = groups
     .map(
@@ -215,23 +223,35 @@ export function Overview({
           </button>
         </h2>
         <div className="split">
+          <DeviceHealthIndicator online={n - down.length} total={n} />
           <div>
-            <strong className="total" key={n}>
-              {n}
+            <strong className="total">
+              <NumberValue value={n} />
             </strong>
             Всего устройств
-            <p>
-              <i />
-              Доступно <strong>{n - down.length}</strong>
-            </p>
-            <p>
-              <i />
-              Недоступно <strong>{down.length}</strong>
-            </p>
           </div>
-          <Gauge total={n} online={n - down.length} />
         </div>
       </section>
+      <div className="counts">
+        {[n - down.length, down.length].map((v, i) => (
+          <GlassSurface
+            key={i}
+            level="panel"
+            className={i ? "offline" : "online"}
+          >
+            <div>
+              <span className={i ? "bad" : "good"}>
+                <i />
+              </span>
+              {i ? "Не в сети" : "В сети"}
+            </div>
+            <strong>
+              <NumberValue value={v} />
+            </strong>
+            {i ? <Unplug /> : <Activity />}
+          </GlassSurface>
+        ))}
+      </div>
       <section className="distribution">
         <h2>Типы устройств</h2>
         <div className="split">
@@ -286,7 +306,7 @@ export function Overview({
             Все <ArrowUpRight />
           </button>
         </h2>
-        <Events short rows={events.slice(0, 5)} open={open} />
+        <Events short rows={events.slice(0, 4)} open={open} />
       </section>
     </div>
   );
@@ -297,7 +317,6 @@ export function Journal({ open }: { open: Open }) {
     [kind, K] = useState("");
   return (
     <section>
-      <h2>Журнал событий</h2>
       <div className="controls">
         <input
           aria-label="Поиск событий"
@@ -323,7 +342,12 @@ export function Journal({ open }: { open: Open }) {
         rows={events.filter(
           (e) =>
             (!kind || kind === e.kind) &&
-            JSON.stringify(e).toLowerCase().includes(q.toLowerCase()),
+            (
+              JSON.stringify(e) +
+              (Object.hasOwn(kinds, e.kind) ? kinds[e.kind] : "")
+            )
+              .toLowerCase()
+              .includes(q.toLowerCase()),
         )}
       />
     </section>

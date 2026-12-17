@@ -22,3 +22,14 @@ test("reject invalid telemetry", () => {
   assert(!sample.safeParse({ ...row, cpu: null }).success);
   assert(!sample.safeParse({ ...row, ports: [{}] }).success);
 });
+import { chartRows } from "../src/model.ts";
+test("long gaps break the trace without adding a measurement", () => {
+  const rows = demo().history(0).slice(0, 5);
+  rows[4].ts += 800;
+  const chart = chartRows(rows);
+  assert.equal(chart[4].cpu, null);
+  assert.deepEqual(
+    chart.filter((s) => s.cpu !== null),
+    rows,
+  );
+});

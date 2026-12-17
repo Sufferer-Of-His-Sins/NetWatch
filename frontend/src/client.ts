@@ -25,6 +25,7 @@ function preferences(): Prefs {
       interval: 10,
       theme: "system",
       motion: true,
+      effects: "full",
     };
   }
 }
@@ -118,8 +119,19 @@ function data(raw: unknown) {
   if (!["ok", "SUCCESS"].includes(r.status)) throw Error(r.reason || r.status);
   return r.data;
 }
-const problem = (e: unknown) =>
-  e instanceof z.ZodError ? "Неверный формат данных сервера" : String(e);
+export function problem(e: unknown) {
+  if (e instanceof z.ZodError) return "Неверный формат данных сервера";
+  const message = String(e);
+  if (/unexpected end|broken pipe|reset by peer|early eof/i.test(message))
+    return "Соединение с сервером прервано.";
+  if (/connection refused/i.test(message))
+    return "Сервер отклонил подключение.";
+  if (/timed out|deadline has elapsed/i.test(message))
+    return "Сервер не ответил вовремя.";
+  if (/lookup address|resolve|nodename/i.test(message))
+    return "Адрес сервера не найден.";
+  return message;
+}
 function lost(id: number, e: unknown) {
   if (id !== session) return;
   stop();
@@ -235,7 +247,11 @@ export async function refresh(initial?: Device[]) {
               limit: 100,
             }),
           );
-        if (version === revision) patch({ history });
+        if (
+          version === revision &&
+          JSON.stringify(history) !== JSON.stringify(state.history)
+        )
+          patch({ history });
       } catch (e) {
         errors.push(problem(e));
       }

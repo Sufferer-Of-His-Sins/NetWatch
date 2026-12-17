@@ -1,3 +1,4 @@
+import { Equipment, PortIndicator } from "./Glass";
 import { useState, useRef } from "react";
 import { ArrowLeft, ArrowUpDown } from "lucide-react";
 import { command, useClient, choose } from "./client";
@@ -24,9 +25,6 @@ export function Catalog({ open }: { open: Open }) {
     );
   return (
     <section>
-      <h2>
-        Каталог устройств <em>{rows.length}</em>
-      </h2>
       <div className="controls">
         <input
           aria-label="Фильтр каталога"
@@ -55,6 +53,9 @@ export function Catalog({ open }: { open: Open }) {
             </option>
           ))}
         </select>
+        <small>
+          Показано {rows.length} из {devices.length}
+        </small>
       </div>
       <div className="scroll">
         <table>
@@ -96,9 +97,27 @@ export function Catalog({ open }: { open: Open }) {
             {rows.map((d) => {
               const m = cache.get(d.device_id);
               return (
-                <tr key={d.device_id} onClick={() => open(d.device_id)}>
+                <tr
+                  key={d.device_id}
+                  onClick={(e) => {
+                    const image =
+                      e.currentTarget.querySelector<HTMLElement>(".equipment");
+                    if (image) {
+                      image.style.viewTransitionName = "equipment";
+                      setTimeout(
+                        () =>
+                          image.style.removeProperty("view-transition-name"),
+                        600,
+                      );
+                    }
+                    open(d.device_id);
+                  }}
+                >
                   <td>
-                    <button>{d.device_id}</button>
+                    <button>
+                      <Equipment type={d.type} />
+                      {d.device_id}
+                    </button>
                   </td>
                   <td>{label(d.type)}</td>
                   <td>{d.firmware}</td>
@@ -212,27 +231,12 @@ function Ports({ ports }: { ports: Sample["ports"] }) {
         <>
           <div className="ports">
             {ports.map((port) => (
-              <button
+              <PortIndicator
                 key={port.id}
-                aria-pressed={p === port}
-                onMouseEnter={() => set(port.id)}
-                onFocus={() => set(port.id)}
-                onClick={() => set(port.id)}
-              >
-                {port.id}
-                <span />
-                <i
-                  style={{
-                    background:
-                      port.state === "up"
-                        ? "#abe782"
-                        : port.state === "down"
-                          ? "#ff8b79"
-                          : "gray",
-                  }}
-                />
-                {port.state}
-              </button>
+                active={port === p}
+                port={port}
+                select={() => set(port.id)}
+              />
             ))}
           </div>
           <p>
@@ -259,7 +263,27 @@ export function Detail({ back }: { back: () => void }) {
       </button>
       {d ? (
         <>
-          <section>
+          <section className="deviceHero">
+            <div className="product">
+              <Equipment type={d.type} />
+              {d.type.toLowerCase() === "switch" && s && s.ports.length > 0 && (
+                <div className="signals" aria-hidden>
+                  {s.ports.map((port) => (
+                    <i
+                      key={port.id}
+                      style={{
+                        background:
+                          port.state === "up"
+                            ? "#77efcb"
+                            : port.state === "down"
+                              ? "#ff8b89"
+                              : "#9095a0",
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
             <h2>
               {selected} <Status d={d} />
             </h2>
@@ -322,7 +346,7 @@ export function Detail({ back }: { back: () => void }) {
                   Перезагрузить
                 </button>
               </form>
-              <dialog ref={dialog}>
+              <dialog className="glass lens" ref={dialog}>
                 <h2>Перезагрузить {selected}?</h2>
                 <form method="dialog" className="controls">
                   <button>Отмена</button>
