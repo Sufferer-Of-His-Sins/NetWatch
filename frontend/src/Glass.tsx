@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type HTMLAttributes } from "react";
-import { Server, Wifi, Shield, X, Inbox } from "lucide-react";
+import { useEffect, useRef, type HTMLAttributes } from "react";
+import { Server, Wifi, Shield, Inbox } from "lucide-react";
 import type { Sample } from "./model.ts";
 export function GlassSurface({
   as: Tag = "section",
@@ -80,21 +80,6 @@ export function Empty({ text }: { text: string }) {
     </div>
   );
 }
-export function Toast({ text }: { text: string }) {
-  const [visible, set] = useState(true);
-  useEffect(() => {
-    const timer = setTimeout(() => set(false), 4500);
-    return () => clearTimeout(timer);
-  }, []);
-  return visible ? (
-    <GlassSurface level="lens" className="toast" role="status">
-      {text}
-      <button aria-label="Скрыть" onClick={() => set(false)}>
-        <X />
-      </button>
-    </GlassSurface>
-  ) : null;
-}
 export function NumberValue({
   value,
   digits = 0,
@@ -129,60 +114,4 @@ export function NumberValue({
     return () => cancelAnimationFrame(frame);
   }, [value, digits]);
   return <span ref={ref}>{format(value)}</span>;
-}
-export function PeriodMenu({
-  value,
-  onSelect,
-}: {
-  value: number;
-  onSelect: (v: number) => void;
-}) {
-  const ref = useRef<HTMLDetailsElement>(null);
-  const format = (m: number) =>
-    !m ? "Свой период" : m < 60 ? m + " мин" : m / 60 + " ч";
-  useEffect(() => {
-    function close(e: Event) {
-      if (ref.current && !ref.current.contains(e.target as Node))
-        ref.current.open = false;
-    }
-    document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
-  }, []);
-  return (
-    <details
-      ref={ref}
-      className="period"
-      onBlur={(e) => {
-        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget))
-          e.currentTarget.open = false;
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.currentTarget.open = false;
-          e.currentTarget.querySelector("summary")?.focus();
-        }
-      }}
-    >
-      <summary aria-label={"Период · " + format(value)}>
-        {format(value)}
-      </summary>
-      <GlassSurface as="div" level="lens">
-        {[5, 15, 60, 360, 1440].map((m) => (
-          <button
-            key={m}
-            aria-pressed={value === m}
-            onClick={() => {
-              if (ref.current) {
-                ref.current.open = false;
-                ref.current.querySelector("summary")?.focus();
-              }
-              onSelect(m);
-            }}
-          >
-            {format(m)}
-          </button>
-        ))}
-      </GlassSurface>
-    </details>
-  );
 }

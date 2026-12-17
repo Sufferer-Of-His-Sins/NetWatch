@@ -17,12 +17,13 @@ try {
     const click = (t) =>
       page.getByText(t, { exact: true }).first().click({ timeout: 4000 });
     const shot = async (name) => {
-      const tall = ["overview", "detail"].includes(name);
+      const tall = name === "detail";
       if (tall)
         await page.setViewportSize({
           width: 1440,
-          height: name === "overview" ? 1160 : 1640,
+          height: 1420,
         });
+      await page.mouse.move(2, 2);
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(300);
       await page.screenshot({
@@ -34,6 +35,39 @@ try {
     await shot("start");
     await click("Открыть деморежим");
     await shot("overview");
+    const total = Number(await page.locator(".total").textContent());
+    assert.equal(
+      parseInt(await page.locator(".donut strong").textContent()),
+      total,
+    );
+    for (const selector of [".distribution p strong", ".counts strong"]) {
+      assert.equal(
+        (await page.locator(selector).allTextContents()).reduce(
+          (sum, v) => sum + Number(v),
+          0,
+        ),
+        total,
+      );
+    }
+    for (const selector of [
+      ".brand button",
+      "nav button",
+      ".health h2 button",
+      ".online",
+      ".offline",
+      ".distribution",
+      ".attention .line",
+      ".feed .line",
+      ".chart .picker>button",
+      ".search",
+      "header .icon",
+      "header .bell",
+    ]) {
+      const item = page.locator(selector).first();
+      const before = await item.boundingBox();
+      await item.hover();
+      assert.deepEqual(await item.boundingBox(), before, selector);
+    }
     for (const [w, h] of [
       [1024, 768],
       [1280, 800],
@@ -68,7 +102,8 @@ try {
     await shot("metrics");
     await click("Устройства");
     await shot("devices");
-    await page.getByLabel("Состояние", { exact: true }).selectOption("false");
+    await page.getByRole("button", { name: "Состояние", exact: true }).click();
+    await page.getByRole("option", { name: "Недоступно" }).click();
     await click("SW-EDGE-04");
     await shot("detail");
     await page.setViewportSize({ width: 1440, height: 900 });

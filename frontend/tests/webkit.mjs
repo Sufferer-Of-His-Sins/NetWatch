@@ -14,19 +14,27 @@ try {
   await page.locator(".graph svg").first().waitFor();
   const blur = () =>
     page
-      .locator("header")
+      .locator("aside")
       .evaluate(
         (el) =>
           getComputedStyle(el).backdropFilter ||
           getComputedStyle(el).webkitBackdropFilter,
       );
   console.log("WebKit", await blur());
-  await page.locator(".period summary").tap();
-  await page.locator(".period button").first().tap();
-  assert.equal(await page.locator(".period summary").textContent(), "5 мин");
+  await page.locator(".chart .controls .picker>button").tap();
+  await page.locator(".chart .controls .popup button").first().tap();
+  assert.equal(
+    await page.locator(".chart .controls .picker>button").textContent(),
+    "5 мин",
+  );
   await page.locator("nav [title=Настройки]").tap();
   for (const mode of ["balanced", "minimal", "full"]) {
-    await page.getByLabel("Эффекты").selectOption(mode);
+    await page
+      .locator(".segments")
+      .first()
+      .locator("input")
+      .nth(["full", "balanced", "minimal"].indexOf(mode))
+      .check();
     console.log(mode, await blur());
   }
   await page.locator("nav [title=Устройства]").tap();

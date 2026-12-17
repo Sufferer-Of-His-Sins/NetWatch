@@ -60,7 +60,7 @@ function Graph({ history }: { history: Sample[] }) {
           cursor={{ stroke: "var(--muted)", strokeDasharray: "3 4" }}
           labelFormatter={(v) => date(Number(v))}
           contentStyle={{
-            background: "var(--material)",
+            background: "var(--layer)",
             borderRadius: 12,
             borderColor: "var(--border)",
           }}

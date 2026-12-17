@@ -1,10 +1,5 @@
-import {
-  PeriodMenu,
-  Equipment,
-  GlassSurface,
-  NumberValue,
-  Empty,
-} from "./Glass";
+import { Select, SearchField } from "./Controls";
+import { Equipment, GlassSurface, NumberValue, Empty } from "./Glass";
 import { useState } from "react";
 import {
   ArrowUpRight,
@@ -96,16 +91,14 @@ export function MetricsChart({ fixed = false }: { fixed?: boolean } = {}) {
     <section className="chart">
       <h2>
         Нагрузка
-        <select
-          disabled={fixed}
-          aria-label="Устройство"
-          value={selected}
-          onChange={(e) => choose(e.target.value)}
-        >
-          {devices.map((d) => (
-            <option key={d.device_id}>{d.device_id}</option>
-          ))}
-        </select>
+        {!fixed && (
+          <Select
+            label="Устройство"
+            value={selected}
+            onSelect={(id) => choose(id)}
+            options={devices.map((d) => [d.device_id, d.device_id])}
+          />
+        )}
       </h2>
       <div className="controls">
         <span className="legend">
@@ -116,16 +109,24 @@ export function MetricsChart({ fixed = false }: { fixed?: boolean } = {}) {
           <i style={{ background: "var(--purple)" }} />
           RAM <strong>{pct(last?.ram)}</strong>
         </span>
-        <PeriodMenu
-          value={custom ? 0 : minutes}
-          onSelect={(m) => choose(selected, m, null)}
+        {history.length === 100 && (
+          <small
+            className="warn limit"
+            title="Получены первые 100 замеров за период"
+          >
+            Лимит 100 · история может быть неполной
+          </small>
+        )}
+        <Select
+          label="Период"
+          value={custom ? "Свой период" : String(minutes)}
+          onSelect={(v) => choose(selected, +v, null)}
+          options={[5, 15, 60, 360, 1440].map((m) => [
+            String(m),
+            m < 60 ? m + " мин" : m / 60 + " ч",
+          ])}
         />
       </div>
-      {history.length === 100 && (
-        <p className="warn">
-          Получено 100 записей. История может быть неполной.
-        </p>
-      )}
       <div className="graph">
         {!last ? (
           <p className={busy ? "loading" : ""}>
@@ -205,7 +206,7 @@ export function Overview({
   const groups = Array.from(new Set(devices.map((d) => d.type)))
     .map((t) => [t, devices.filter((d) => d.type === t).length] as const)
     .sort((a, b) => b[1] - a[1]);
-  const colors = ["#6997ef", "#ab90f2", "#51c5b6", "#edab76", "#a3acb9"];
+  const colors = ["#72bfae", "#849bbd", "#b6a4cc", "#d3b382", "#98a4aa"];
   let angle = 0;
   const gradient = groups
     .map(
@@ -261,7 +262,10 @@ export function Overview({
                 className="donut"
                 style={{ background: "conic-gradient(" + gradient + ")" }}
               >
-                <strong>{groups.length}</strong>
+                <strong>
+                  {n}
+                  <small>всего</small>
+                </strong>
               </div>
               <div>
                 {groups.map(([t, v], i) => (
@@ -274,30 +278,32 @@ export function Overview({
               </div>
             </>
           ) : (
-            <p>Нет устройств</p>
+            <Empty text="Нет устройств" />
           )}
         </div>
       </section>
-      <section className="attention">
-        <h2>
-          Требуют внимания <em>{down.length}</em>
-        </h2>
-        {!down.length && <p>Нет недоступных устройств</p>}
-        {down.slice(0, 3).map((d) => (
-          <button
-            key={d.device_id}
-            className="line"
-            onClick={() => open(d.device_id)}
-          >
-            <Machine d={d} />
-            <span className="bad">
-              <i />
-              Нет связи
-            </span>
-            <ChevronRight />
-          </button>
-        ))}
-      </section>
+      {down.length > 0 && (
+        <section className="attention">
+          <h2>
+            Требуют внимания <em>{down.length}</em>
+          </h2>
+
+          {down.slice(0, 3).map((d) => (
+            <button
+              key={d.device_id}
+              className="line"
+              onClick={() => open(d.device_id)}
+            >
+              <Machine d={d} />
+              <span className="bad">
+                <i />
+                Нет связи
+              </span>
+              <ChevronRight />
+            </button>
+          ))}
+        </section>
+      )}
       <MetricsChart />
       <section className="feed">
         <h2>
@@ -318,24 +324,27 @@ export function Journal({ open }: { open: Open }) {
   return (
     <section>
       <div className="controls">
-        <input
+        <SearchField
           aria-label="Поиск событий"
           placeholder="Поиск событий"
           value={q}
           onChange={(e) => Q(e.target.value)}
         />
-        <select
-          aria-label="Тип события"
+        <Select
+          label="Тип события"
           value={kind}
-          onChange={(e) => K(e.target.value)}
-        >
-          <option value="">Все типы</option>
-          {[...new Set(events.map((e) => e.kind))].map((k) => (
-            <option key={k} value={k}>
-              {Object.hasOwn(kinds, k) ? kinds[k] : k}
-            </option>
-          ))}
-        </select>
+          onSelect={K}
+          options={[
+            ["", "Все типы"],
+            ...Array.from(
+              new Set(events.map((e) => e.kind)),
+              (k): [string, string] => [
+                k,
+                Object.hasOwn(kinds, k) ? kinds[k] : k,
+              ],
+            ),
+          ]}
+        />
       </div>
       <Events
         open={open}

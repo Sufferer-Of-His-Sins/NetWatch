@@ -1,3 +1,5 @@
+import { Select, SearchField, Dialog, ContextMenu } from "./Controls";
+import { notify } from "./Notifications";
 import { Equipment, PortIndicator } from "./Glass";
 import { useState, useRef } from "react";
 import { ArrowLeft, ArrowUpDown } from "lucide-react";
@@ -26,33 +28,34 @@ export function Catalog({ open }: { open: Open }) {
   return (
     <section>
       <div className="controls">
-        <input
+        <SearchField
           aria-label="Фильтр каталога"
           placeholder="ID или тип"
           value={query}
           onChange={(e) => Q(e.target.value)}
         />
-        <select
-          aria-label="Состояние"
+        <Select
+          label="Состояние"
           value={status}
-          onChange={(e) => S(e.target.value)}
-        >
-          <option value="">Все состояния</option>
-          <option value="true">Доступно</option>
-          <option value="false">Недоступно</option>
-        </select>
-        <select
-          aria-label="Тип"
+          onSelect={S}
+          options={[
+            ["", "Все состояния"],
+            ["true", "Доступно"],
+            ["false", "Недоступно"],
+          ]}
+        />
+        <Select
+          label="Тип"
           value={type}
-          onChange={(e) => T(e.target.value)}
-        >
-          <option value="">Все типы</option>
-          {[...new Set(devices.map((d) => d.type))].map((t) => (
-            <option value={t} key={t}>
-              {label(t)}
-            </option>
-          ))}
-        </select>
+          onSelect={T}
+          options={[
+            ["", "Все типы"],
+            ...Array.from(
+              new Set(devices.map((d) => d.type)),
+              (t): [string, string] => [t, label(t)],
+            ),
+          ]}
+        />
         <small>
           Показано {rows.length} из {devices.length}
         </small>
@@ -91,6 +94,7 @@ export function Catalog({ open }: { open: Open }) {
                 </th>
               ))}
               <th>CPU / RAM</th>
+              <th aria-label="Действия" />
             </tr>
           </thead>
           <tbody>
@@ -128,6 +132,25 @@ export function Catalog({ open }: { open: Open }) {
                   <td title={m && date(m.ts)}>
                     {pct(m?.cpu)} / {pct(m?.ram)}
                   </td>
+                  <td onClick={(e) => e.stopPropagation()}>
+                    <ContextMenu label={"Действия · " + d.device_id}>
+                      <button onClick={() => open(d.device_id)}>
+                        Подробнее
+                      </button>
+                      <button
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(d.device_id);
+                            notify("ID скопирован", "success");
+                          } catch {
+                            notify("Нет доступа к буферу обмена");
+                          }
+                        }}
+                      >
+                        Скопировать ID
+                      </button>
+                    </ContextMenu>
+                  </td>
                 </tr>
               );
             })}
@@ -158,7 +181,7 @@ export function History() {
             const parse = (key: string) =>
               Math.floor(Date.parse(String(f.get(key))) / 1000);
             if (parse("a") >= parse("b"))
-              return window.alert("Начало должно предшествовать концу периода");
+              return notify("Начало должно предшествовать концу периода");
             choose(selected, minutes, [parse("a"), parse("b")]);
           }}
         >
@@ -346,15 +369,12 @@ export function Detail({ back }: { back: () => void }) {
                   Перезагрузить
                 </button>
               </form>
-              <dialog className="glass lens" ref={dialog}>
-                <h2>Перезагрузить {selected}?</h2>
-                <form method="dialog" className="controls">
-                  <button>Отмена</button>
-                  <button className="bad" onClick={() => command("reboot")}>
-                    Перезагрузить
-                  </button>
-                </form>
-              </dialog>
+              <Dialog ref={dialog} title={"Перезагрузить " + selected + "?"}>
+                {" "}
+                <button className="bad" onClick={() => command("reboot")}>
+                  Перезагрузить
+                </button>
+              </Dialog>
             </fieldset>
             <p role="status">{receipt}</p>Ответы агента видны всем операторам.
             Связь с конкретным запросом не гарантирована.

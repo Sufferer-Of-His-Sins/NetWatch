@@ -2,20 +2,6 @@
   box-sizing: border-box;
 }
 .app {
-  --bg: #edeeeb;
-  --paper: #fff;
-  --fg: #171916;
-  --muted: #656b63;
-  --border: #daddd7;
-  --lime: #c2e98c;
-  --green: #519436;
-  --purple: #9681d7;
-  --ok: #327249;
-  --red: #b23930;
-  --amber: #915b13;
-  --rail: 216px;
-  --gap: 18px;
-  background: var(--bg);
   color: var(--fg);
   font:
     14px/1.45 "Inter Variable",
@@ -26,20 +12,9 @@
 }
 .dark {
   color-scheme: dark;
-  --bg: #101210;
-  --paper: #191c19;
-  --fg: #f0f2ed;
-  --muted: #a3aca1;
-  --border: #303630;
-  --green: #acda78;
-  --purple: #b4a1ef;
-  --ok: #9bda9b;
-  --red: #ff978b;
-  --amber: #f3c07d;
 }
 button,
-input,
-select {
+input {
   font: inherit;
   color: inherit;
   border: 1px solid var(--border);
@@ -50,8 +25,7 @@ select {
   max-width: 100%;
 }
 button,
-summary,
-select {
+summary {
   cursor: pointer;
 }
 button,
@@ -59,7 +33,6 @@ button,
 header,
 .brand,
 h2,
-.indicator,
 .machine,
 .split,
 .pill,
@@ -68,7 +41,6 @@ h2,
 .legend,
 .line span,
 .trial,
-footer div,
 .search {
   display: flex;
   align-items: center;
@@ -79,24 +51,10 @@ button {
   justify-content: center;
   text-align: left;
 }
-button:hover:enabled,
-tbody tr:has(button):hover {
-  background: color-mix(in srgb, var(--fg) 7%, var(--paper));
-}
 button:disabled,
 fieldset:disabled {
   opacity: 0.6;
   cursor: default;
-}
-.primary,
-nav button[aria-current] {
-  background: var(--lime);
-  color: #182012;
-  border-color: transparent;
-}
-button.primary:hover:enabled,
-nav button[aria-current]:hover {
-  background: #afd87b;
 }
 :focus-visible {
   outline: 3px solid #639642;
@@ -131,8 +89,6 @@ aside {
 }
 .brand button,
 nav button,
-footer button,
-.indicator,
 th button,
 td button,
 .line,
@@ -156,20 +112,6 @@ nav button {
   justify-content: flex-start;
   gap: 14px;
   font-size: 15px;
-}
-footer {
-  margin-top: auto;
-  padding: 16px 4px 0;
-  border-top: 1px solid var(--border);
-}
-footer div {
-  margin-top: 12px;
-  background: var(--bg);
-  border-radius: 10px;
-  padding: 4px;
-}
-footer div button {
-  flex: 1;
 }
 main {
   margin-left: var(--rail);
@@ -198,9 +140,7 @@ h2 {
   margin-bottom: 20px;
   flex-wrap: wrap;
 }
-h2 button,
-h2 select,
-.chart .controls select {
+h2 button {
   margin-left: auto;
   font-size: 13px;
   letter-spacing: 0;
@@ -254,18 +194,11 @@ header > button {
   border: 0;
   border-radius: 12px;
 }
-header .indicator {
-  margin: 0 6px;
-}
-.indicator,
 .pill,
 .line span.bad {
   font-size: 13px;
   white-space: nowrap;
   gap: 7px;
-}
-.indicator {
-  color: var(--muted);
 }
 .bell {
   position: relative;
@@ -313,16 +246,8 @@ i {
 b.bad,
 b.good,
 b.warn,
-.pill,
-.notice {
+.pill {
   background: color-mix(in srgb, currentColor 10%, var(--paper));
-}
-.notice,
-.chart p.warn {
-  color: var(--amber);
-  padding: 12px;
-  border-radius: 12px;
-  margin: 0 0 16px;
 }
 .toolbar {
   font-size: 13px;
@@ -367,16 +292,6 @@ article .overview > section {
   background: #20221f;
   color: #fff;
 }
-.health h2 button,
-.start button:not(.primary) {
-  background: #343732;
-  border-color: #494d47;
-  color: white;
-}
-.health h2 button:hover:enabled,
-.start button:not(.primary):hover:enabled {
-  background: #484d43;
-}
 .split {
   justify-content: space-between;
   flex: 1;
@@ -408,18 +323,6 @@ article .overview > section {
   margin-left: auto;
   color: var(--fg);
 }
-.health p strong {
-  color: white;
-}
-.health p:first-of-type {
-  margin-top: 24px;
-}
-.health i {
-  background: var(--lime);
-}
-.health p + p i {
-  background: #f68977;
-}
 .gauge,
 .donut {
   position: relative;
@@ -443,7 +346,7 @@ article .overview > section {
   display: block;
   font-size: clamp(21px, 1.95vw, 32px);
   letter-spacing: -1px;
-  color: var(--lime);
+  color: var(--accent);
   font-weight: 560;
 }
 .distribution .split {
@@ -548,7 +451,7 @@ b {
   flex: auto;
   min-height: 230px;
 }
-.graph p,
+.graph > p,
 .overview section > p {
   margin: auto;
   text-align: center;
@@ -615,7 +518,7 @@ tbody tr:has(button) {
 }
 .ports button:hover:enabled,
 .ports button[aria-pressed="true"] {
-  border-color: var(--lime);
+  border-color: var(--accent);
   background: #41463e;
 }
 .ports button span {
@@ -654,8 +557,8 @@ fieldset {
   display: block;
   margin-bottom: 18px;
 }
-.settings input:not([type="checkbox"]),
-.settings select {
+.settings input[type="number"],
+.settings input:not([type]) {
   display: block;
   margin-top: 6px;
   width: 100%;
@@ -678,7 +581,7 @@ fieldset {
 .start div > svg {
   width: 40px;
   height: 40px;
-  color: var(--lime);
+  color: var(--accent);
 }
 .start h2 {
   font-size: 30px;
@@ -713,9 +616,6 @@ fieldset {
   padding: 12px;
   margin: auto;
 }
-.mini footer div {
-  flex-direction: column;
-}
 @media (min-width: 1500px) {
   .distribution .split {
     flex-direction: row;
@@ -739,14 +639,10 @@ fieldset {
   .brand button {
     display: none;
   }
-  aside button,
-  footer .indicator {
+  aside button {
     justify-content: center;
     padding: 12px;
     margin: auto;
-  }
-  footer div {
-    flex-direction: column;
   }
   .mini .brand img {
     display: block;
@@ -783,7 +679,6 @@ fieldset {
   .settings {
     grid-template-columns: 1fr;
   }
-  header .indicator span,
   kbd {
     display: none;
   }
@@ -809,8 +704,7 @@ fieldset {
     padding: 6px;
     border-top: 1px solid var(--border);
   }
-  .brand,
-  footer {
+  .brand {
     display: none;
   }
   nav {
@@ -837,9 +731,6 @@ fieldset {
     order: 5;
     width: 100%;
     margin-top: 6px;
-  }
-  header .indicator {
-    margin: 0;
   }
   header > button {
     padding: 9px;
@@ -882,9 +773,6 @@ fieldset {
   .stats strong {
     font-size: 15px;
   }
-  .chart .controls select {
-    margin-left: 0;
-  }
   .machine {
     gap: 7px;
   }
@@ -896,60 +784,6 @@ fieldset {
   }
   .controls input {
     max-width: 100%;
-  }
-  h2 select {
-    margin-left: 0;
-  }
-}
-@keyframes enter {
-  from {
-    opacity: 0;
-    transform: translateY(5px);
-  }
-}
-@keyframes pulse {
-  50% {
-    opacity: 0.4;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .app:not(.still) :is(article, section, .total, .notice) {
-    animation: enter 0.2s ease-out;
-  }
-  .app:not(.still),
-  .app:not(.still) :is(button, section, aside, main, input, select) {
-    transition:
-      background-color 0.2s,
-      color 0.2s,
-      width 0.2s,
-      margin-left 0.2s;
-  }
-  .app:not(.still) .loading {
-    animation: pulse 1s infinite;
-    background: var(--bg);
-    border-radius: 14px;
-  }
-}
-.overview .line {
-  padding-block: 9px;
-}
-.overview .graph {
-  height: clamp(210px, 26vh, 325px);
-}
-.distribution .split {
-  gap: 4px;
-}
-@media (min-width: 1151px) and (max-width: 1499px) {
-  .donut {
-    width: 98px;
-  }
-  .distribution p {
-    margin: 4px 0;
-  }
-}
-@media (min-width: 1500px) {
-  .distribution .split {
-    gap: 14px;
   }
 }
 dialog {

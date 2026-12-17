@@ -1,5 +1,8 @@
+import { Connection, Notifications, notify } from "./Notifications";
+import { SegmentedControl, IconButton, SearchField } from "./Controls";
 import "./style.css";
-import { GlassSurface, Toast } from "./Glass";
+import { GlassSurface } from "./Glass";
+import "./materials.css";
 import "./spatial.css";
 import { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -11,13 +14,11 @@ import {
   Radio,
   Settings2,
   PanelLeft,
-  Search,
   Bell,
   Moon,
   Sun,
   RefreshCw,
   ArrowRight,
-  Monitor,
 } from "lucide-react";
 import {
   useClient,
@@ -43,7 +44,15 @@ function Settings({ home }: { home: () => void }) {
   const [host, H] = useState(config.host),
     [port, P] = useState(String(config.port)),
     [interval, I] = useState(String(config.interval)),
-    [note, N] = useState("");
+    [checking, check] = useState(false);
+  function showResult(text: string) {
+    check(text === "Проверка…");
+    if (text && text !== "Проверка…")
+      notify(
+        text,
+        ["Сохранено", "TCP-порт доступен"].includes(text) ? "success" : "error",
+      );
+  }
   const active = status !== "Отключено";
   const values = () =>
     prefs.safeParse({ ...config, host, port: +port, interval: +interval });
@@ -55,13 +64,13 @@ function Settings({ home }: { home: () => void }) {
           onSubmit={(e) => {
             e.preventDefault();
             const v = values();
-            if (!v.success) return N("Проверьте параметры");
+            if (!v.success) return showResult("Проверьте параметры");
             save(v.data);
-            N("");
+            showResult("");
             if (!active) {
               void connect();
               home();
-            } else N("Сохранено");
+            } else showResult("Сохранено");
           }}
         >
           <fieldset disabled={active}>
@@ -105,9 +114,9 @@ function Settings({ home }: { home: () => void }) {
                 type="button"
                 onClick={() => {
                   const v = values();
-                  if (!v.success) return N("Проверьте параметры");
+                  if (!v.success) return showResult("Проверьте параметры");
                   save(v.data);
-                  N("Сохранено");
+                  showResult("Сохранено");
                 }}
               >
                 Сохранить
@@ -118,7 +127,7 @@ function Settings({ home }: { home: () => void }) {
                 type="button"
                 onClick={() => {
                   stop();
-                  N("");
+                  showResult("");
                 }}
               >
                 {status === "Деморежим" ? "Выйти из деморежима" : "Отключиться"}
@@ -126,57 +135,52 @@ function Settings({ home }: { home: () => void }) {
             ) : (
               <button
                 type="button"
+                disabled={checking}
                 onClick={async () => {
-                  if (!native) return N("Проверка TCP доступна в Tauri");
+                  if (!native)
+                    return showResult("Проверка TCP доступна в Tauri");
                   const v = values();
-                  if (!v.success) return N("Проверьте параметры");
-                  N("Проверка…");
+                  if (!v.success) return showResult("Проверьте параметры");
+                  showResult("Проверка…");
                   try {
                     await invoke("probe", {
                       host: v.data.host,
                       port: v.data.port,
                     });
-                    N("TCP-порт доступен");
+                    showResult("TCP-порт доступен");
                   } catch (e) {
-                    N(problem(e));
+                    showResult(problem(e));
                   }
                 }}
               >
-                Проверить TCP
+                {checking ? "Проверка…" : "Проверить TCP"}
               </button>
             )}
           </div>
-          <p role="status">{note}</p>
         </form>
       </section>
       <section>
         <h2>Оформление</h2>
-        <label>
-          Эффекты
-          <select
-            value={config.effects}
-            onChange={(e) =>
-              save(prefs.parse({ ...config, effects: e.target.value }))
-            }
-          >
-            <option value="full">Полные</option>
-            <option value="balanced">Умеренные</option>
-            <option value="minimal">Минимальные</option>
-          </select>
-        </label>
-        <label>
-          Тема
-          <select
-            value={config.theme}
-            onChange={(e) =>
-              save(prefs.parse({ ...config, theme: e.target.value }))
-            }
-          >
-            <option value="light">Светлая</option>
-            <option value="dark">Тёмная</option>
-            <option value="system">Системная</option>
-          </select>
-        </label>
+        <SegmentedControl
+          label="Эффекты"
+          value={config.effects}
+          options={[
+            ["full", "Полные"],
+            ["balanced", "Умеренные"],
+            ["minimal", "Минимальные"],
+          ]}
+          onSelect={(effects) => save(prefs.parse({ ...config, effects }))}
+        />
+        <SegmentedControl
+          label="Тема"
+          value={config.theme}
+          options={[
+            ["light", "Светлая"],
+            ["dark", "Тёмная"],
+            ["system", "Системная"],
+          ]}
+          onSelect={(theme) => save(prefs.parse({ ...config, theme }))}
+        />
         <label>
           <input
             type="checkbox"
@@ -215,14 +219,21 @@ function Start({ settings }: { settings: () => void }) {
   );
 }
 function App() {
-  const { config, status, devices, updated, error, unread, busy } = useClient();
-  const current = useClient().selected;
+  const {
+    config,
+    status,
+    devices,
+    updated,
+    error,
+    unread,
+    busy,
+    selected: current,
+  } = useClient();
   const savedScroll = useRef(0);
   const [page, Page] = useState(0),
     [detail, DetailId] = useState(""),
     [mini, M] = useState(false),
     [search, Q] = useState(""),
-    [message, Msg] = useState(""),
     [system, Sys] = useState(
       matchMedia("(prefers-color-scheme: dark)").matches,
     );
@@ -233,15 +244,15 @@ function App() {
     Page(p);
     DetailId("");
     Q("");
-    Msg("");
+
     if (p === 3) read();
     window.scrollTo(0, 0);
   };
   const open = (id: string) => {
     Q("");
     if (!devices.some((d) => d.device_id === id))
-      return Msg(id + " отсутствует в каталоге");
-    Msg("");
+      return notify(id + " отсутствует в каталоге");
+
     savedScroll.current = window.scrollY;
     const transition =
       typeof document.startViewTransition === "function" &&
@@ -279,24 +290,10 @@ function App() {
   }, []);
   const live = status === "В сети",
     demo = status === "Деморежим";
-  const indicator = demo ? null : (
-    <button
-      className={
-        "indicator " +
-        (live ? "good" : status.includes("ключение") ? "reconnecting" : "")
-      }
-      onClick={() => go(4)}
-      title={status}
-      aria-label={status}
-    >
-      <i />
-      <span>{status}</span>
-    </button>
-  );
   const theme = (
-    <button title="Сменить тему" aria-label="Сменить тему" onClick={toggle}>
+    <IconButton label="Сменить тему" onClick={toggle}>
       {dark ? <Sun /> : <Moon />}
-    </button>
+    </IconButton>
   );
   const hits = devices.filter((d) => matches(d, search)).slice(0, 8);
   return (
@@ -339,40 +336,24 @@ function App() {
             );
           })}
         </nav>
-        <footer>
-          {indicator}
-          <div>
-            {theme}
-            <button
-              title="Системная тема"
-              onClick={() => save({ ...config, theme: "system" })}
-            >
-              <Monitor />
-            </button>
-          </div>
-        </footer>
       </GlassSurface>
       <main>
         <GlassSurface as="header" level="float">
           <h1>{detail ? "Устройство" : pages[page]}</h1>
-          <div
-            className="search glass lens"
-            onBlur={(e) => {
+          <SearchField
+            ref={ref}
+            aria-label="Глобальный поиск"
+            placeholder="Поиск устройств"
+            value={search}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && hits[0]) open(hits[0].device_id);
+            }}
+            onChange={(e) => Q(e.target.value)}
+            onLeave={(e) => {
               if (!e.currentTarget.contains(e.relatedTarget)) Q("");
             }}
           >
-            <Search />
-            <input
-              ref={ref}
-              aria-label="Глобальный поиск"
-              placeholder="Поиск устройств"
-              value={search}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && hits[0]) open(hits[0].device_id);
-              }}
-              onChange={(e) => Q(e.target.value)}
-            />
-            <kbd>⌘ K</kbd>
+            <kbd>{navigator.platform.includes("Mac") ? "⌘ K" : "Ctrl K"}</kbd>
             {search && (
               <section className="glass lens">
                 {hits.map((d) => (
@@ -383,8 +364,8 @@ function App() {
                 {!hits.length && "Ничего не найдено"}
               </section>
             )}
-          </div>
-          {indicator}
+          </SearchField>
+          {!demo && <Connection />}
           {theme}
           <button
             aria-label="Уведомления"
@@ -395,18 +376,7 @@ function App() {
             {unread > 0 && <em>{unread}</em>}
           </button>
         </GlassSurface>
-        {!!(message || error || (updated && !live && !demo)) && (
-          <p role="alert" className="notice">
-            {message || error}{" "}
-            {updated && !live && !demo
-              ? "Данные могут быть устаревшими. Последняя связь " +
-                time(updated)
-              : ""}
-          </p>
-        )}
-        {unread > 0 && (
-          <Toast key={unread} text={"Новые события · " + unread} />
-        )}
+        <Notifications />
         <article key={page} className={!updated && page !== 4 ? "welcome" : ""}>
           {page === 4 ? (
             <Settings home={() => go(0)} />
@@ -427,16 +397,27 @@ function App() {
           ) : (
             <>
               <div className="toolbar">
-                {demo ? "Демоданные · " : "Обновлено в "}
-                {time(updated)}
+                <span
+                  className={(!live && !demo) || error ? "warn" : ""}
+                  title={error}
+                >
+                  {demo
+                    ? "Демоданные · "
+                    : !live
+                      ? "Данные устарели · "
+                      : error
+                        ? "Ошибка обновления · "
+                        : "Обновлено · "}
+                  {time(updated)}
+                </span>
                 {live && (
-                  <button
-                    aria-label="Обновить"
+                  <IconButton
+                    label="Обновить"
                     disabled={busy}
                     onClick={() => refresh()}
                   >
                     <RefreshCw />
-                  </button>
+                  </IconButton>
                 )}
               </div>
               <div hidden={!!detail}>
