@@ -930,8 +930,36 @@ fieldset {
     border-radius: 14px;
   }
 }
-.overview .line{padding-block:9px}
-.overview .graph{height:clamp(210px,26vh,325px)}
-.distribution .split{gap:4px}
-@media(min-width:1151px) and (max-width:1499px){.donut{width:98px}.distribution p{margin:4px 0}}
-@media(min-width:1500px){.distribution .split{gap:14px}}
+.overview .line {
+  padding-block: 9px;
+}
+.overview .graph {
+  height: clamp(210px, 26vh, 325px);
+}
+.distribution .split {
+  gap: 4px;
+}
+@media (min-width: 1151px) and (max-width: 1499px) {
+  .donut {
+    width: 98px;
+  }
+  .distribution p {
+    margin: 4px 0;
+  }
+}
+@media (min-width: 1500px) {
+  .distribution .split {
+    gap: 14px;
+  }
+}
+dialog {
+  color: var(--fg);
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 24px;
+}
+dialog::backdrop {
+  background: #12141066;
+  backdrop-filter: blur(4px);
+}

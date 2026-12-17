@@ -211,6 +211,7 @@ function Start({ settings }: { settings: () => void }) {
 }
 function App() {
   const { config, status, devices, updated, error, unread, busy } = useClient();
+  const current = useClient().selected;
   const [page, Page] = useState(0),
     [detail, DetailId] = useState(""),
     [mini, M] = useState(false),
@@ -410,7 +411,7 @@ function App() {
                 )}
               </div>
               <div hidden={!!detail}>
-                {page === 0 ? (
+                {detail && (page === 0 || page === 2) ? null : page === 0 ? (
                   <Overview go={go} open={open} />
                 ) : page === 1 ? (
                   <Catalog open={open} />
@@ -421,7 +422,8 @@ function App() {
                 )}
               </div>
               {detail &&
-                (devices.some((d) => d.device_id === detail) ? (
+                (devices.some((d) => d.device_id === detail) &&
+                detail === current ? (
                   <Detail key={detail} back={() => DetailId("")} />
                 ) : (
                   <button onClick={() => DetailId("")}>

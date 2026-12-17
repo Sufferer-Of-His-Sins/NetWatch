@@ -187,3 +187,105 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod integration {
+    use super::*;
+    #[tokio::test]
+    async fn alert_before_reply_and_disconnect() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let peer = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let first = socket.read_u8().await.unwrap();
+            let q = frame(&mut socket, first).await.unwrap();
+            let mut bytes = Vec::new();
+            send(&mut bytes, &json!({"type":"Alert","kind":"device_down"}))
+                .await
+                .unwrap();
+            send(
+                &mut bytes,
+                &json!({"type":"Query_result","query":q["query"],"status":"ok","data":[]}),
+            )
+            .await
+            .unwrap();
+            socket.write_all(&bytes).await.unwrap();
+        });
+        let mut socket = TcpStream::connect(addr).await.unwrap();
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let events = Channel::new(move |v| {
+            tx.send(v).unwrap();
+            Ok(())
+        });
+        let q = json!({"type":"Query","query":"list_devices"});
+        let v = exchange(&mut socket, q.clone(), &events).await.unwrap();
+        assert_eq!(v["data"], json!([]));
+        assert!(rx.try_recv().is_ok());
+        peer.await.unwrap();
+        assert!(exchange(&mut socket, q, &events).await.is_err());
+    }
+}
+
+#[tokio::test]
+#[ignore = "only in the disposable localhost lab with gui-test-01 emulator"]
+async fn isolated_lab() {
+    assert_eq!(
+        std::env::var("NETWATCH_DISPOSABLE_LAB").as_deref(),
+        Ok("yes")
+    );
+    let mut s = dial("127.0.0.1".into(), 24901).await.unwrap();
+    let mut idle = dial("127.0.0.1".into(), 24901).await.unwrap();
+    send(&mut idle,&json!({"type":"Agent_Register","device_id":"gui-timeout","device_type":"switch","firmware":"1"})).await.unwrap();
+    let events = Channel::new(|_| Ok(()));
+    for q in [
+        "list_devices",
+        "device_details",
+        "metrics_history",
+        "alerts",
+    ] {
+        let mut req = json!({"type":"Query","query":q});
+        if q == "device_details" || q == "metrics_history" {
+            req["device_id"] = json!("gui-test-01")
+        }
+        let reply = timeout(WAIT, exchange(&mut s, req, &events))
+            .await
+            .unwrap()
+            .unwrap();
+        println!(
+            "{} {}",
+            q,
+            reply["data"]
+                .as_array()
+                .and_then(|v| v.first())
+                .unwrap_or(&reply["data"])
+        );
+        assert_eq!(reply["status"], "ok");
+        if q == "metrics_history" {
+            assert!(reply["data"][0]["cpu"].is_number())
+        }
+    }
+    for command in ["get_status", "set_interval", "reboot"] {
+        let mut req = json!({"type":"Command_request","device_id":"gui-test-01","command":command});
+        if command == "set_interval" {
+            req["interval"] = json!(3)
+        }
+        let ack = timeout(WAIT, exchange(&mut s, req, &events))
+            .await
+            .unwrap()
+            .unwrap();
+        println!("{}", ack);
+        assert_eq!(ack["status"], "SUCCESS");
+        let first = timeout(WAIT, s.read_u8()).await.unwrap().unwrap();
+        let result = frame(&mut s, first).await.unwrap();
+        println!("{} {}", result["command"], result["reason"]);
+        assert_eq!(result["command"], command);
+        assert_eq!(result["status"], "SUCCESS");
+    }
+    let first = timeout(Duration::from_secs(42), s.read_u8())
+        .await
+        .unwrap()
+        .unwrap();
+    let alert = frame(&mut s, first).await.unwrap();
+    println!("{}", alert);
+    assert_eq!(alert["kind"], "device_down");
+}

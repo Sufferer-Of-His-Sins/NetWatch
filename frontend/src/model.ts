@@ -74,3 +74,21 @@ export const types: Record<string, string> = {
   ap: "Точка доступа",
 };
 export const label = (s: string) => (Object.hasOwn(types, s) ? types[s] : s);
+
+// Break the trace across missing reporting intervals. No synthetic measurements.
+export function chartRows(samples: Sample[]) {
+  const steps = samples
+    .slice(1)
+    .map((v, i) => v.ts - samples[i].ts)
+    .filter((n) => n > 0)
+    .sort((a, b) => a - b);
+  const cadence = steps[Math.floor((steps.length - 1) / 2)];
+  const rows: (Sample | { ts: number; cpu: null; ram: null })[] = [];
+  samples.forEach((v, i) => {
+    const previous = samples[i - 1];
+    if (previous && v.ts - previous.ts > cadence * 1.5)
+      rows.push({ ts: (previous.ts + v.ts) / 2, cpu: null, ram: null });
+    rows.push(v);
+  });
+  return rows;
+}

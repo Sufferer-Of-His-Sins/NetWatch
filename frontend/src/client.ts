@@ -86,6 +86,11 @@ export function stop() {
     busy: false,
     error: "",
     pending: false,
+    receipt: state.pending
+      ? "Связь прервана. Результат неизвестен."
+      : clear
+        ? ""
+        : state.receipt,
   });
 }
 export function preview() {
@@ -106,7 +111,7 @@ export function preview() {
 const response = z.object({
   status: z.string(),
   reason: z.string().optional(),
-  data: z.unknown(),
+  data: z.unknown().optional(),
 });
 function data(raw: unknown) {
   const r = response.parse(raw);

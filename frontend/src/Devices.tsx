@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { ArrowLeft, ArrowUpDown } from "lucide-react";
 import { command, useClient, choose } from "./client";
 import { date, pct, label, type Device, type Sample } from "./model.ts";
@@ -246,6 +246,7 @@ function Ports({ ports }: { ports: Sample["ports"] }) {
   );
 }
 export function Detail({ back }: { back: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
   const { devices, selected, cache, pending, status, receipt, events } =
     useClient();
   const d = devices.find((d) => d.device_id === selected),
@@ -315,13 +316,21 @@ export function Detail({ back }: { back: () => void }) {
                   type="button"
                   className="bad"
                   onClick={() => {
-                    if (confirm("Перезагрузить " + selected + "?"))
-                      void command("reboot");
+                    dialog.current?.showModal();
                   }}
                 >
                   Перезагрузить
                 </button>
               </form>
+              <dialog ref={dialog}>
+                <h2>Перезагрузить {selected}?</h2>
+                <form method="dialog" className="controls">
+                  <button>Отмена</button>
+                  <button className="bad" onClick={() => command("reboot")}>
+                    Перезагрузить
+                  </button>
+                </form>
+              </dialog>
             </fieldset>
             <p role="status">{receipt}</p>Ответы агента видны всем операторам.
             Связь с конкретным запросом не гарантирована.
