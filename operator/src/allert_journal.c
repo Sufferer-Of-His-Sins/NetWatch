@@ -1,8 +1,13 @@
 #include "InOperator.h"
 
-static int form(json_t *root, json_t *type, json_t *dev_id, json_t *kind, json_t *ts, json_t *details){
-    if (!json_is_string(type) || strcmp(json_string_value(type), "Alert") != 0) {
-        syslog(LOG_ERR, "Alert: неожиданный type");
+int Alert_print(json_t *record){
+    json_t *dev_id = json_object_get(record, "device_id");
+    json_t *kind = json_object_get(record, "kind");
+    json_t *ts = json_object_get(record, "ts");
+    json_t *details = json_object_get(record, "details");
+    if (!json_is_object(record) || !json_is_string(dev_id) ||
+        !json_is_string(kind) || !json_is_integer(ts)) {
+        syslog(LOG_ERR, "Alert: некорректная запись тревоги");
         return ERR;
     }
     
@@ -43,6 +48,7 @@ static int form(json_t *root, json_t *type, json_t *dev_id, json_t *kind, json_t
         }
         
     }
+    printf("╰──────────────────────────────────────╯\n");
     return OK;
 }
 
@@ -51,17 +57,16 @@ int Alert(const char *buffer){
     json_t *root = json_loads(buffer, 0, &error);
 
     if(!root){
-        syslog(LOG_ERR, "Command: ошибка парсинга строка %d: %s\n", error.line, error.text);
+        syslog(LOG_ERR, "Alert: ошибка парсинга строка %d: %s\n", error.line, error.text);
         return ERR;
     }
     
     json_t *type = json_object_get(root, "type");
-    json_t *dev_id = json_object_get(root, "device_id");
-    json_t *kind = json_object_get(root, "kind");
-    json_t *ts = json_object_get(root, "ts");
-    json_t *details = json_object_get(root, "details");
-
-    int result = form(root, type, dev_id, kind, ts, details);
+    int result = ERR;
+    if (json_is_string(type) && strcmp(json_string_value(type), "Alert") == 0)
+        result = Alert_print(root);
+    else
+        syslog(LOG_ERR, "Alert: неожиданный type");
 
     json_decref(root);
     return result;

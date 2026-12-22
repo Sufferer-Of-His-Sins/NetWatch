@@ -1,6 +1,6 @@
 #include "InOperator.h"
 
-static int menu(void){
+static void menu(void){
     /* для меню -> ╭, ╮, ╰, ╯, ─, │, ├, ┤*/
     printf("╭─────────────────────────────────────────────╮\n");
     printf("│                 Меню NetWatch               │\n");
@@ -31,7 +31,7 @@ static json_t *wait_type(int fd, const char *want) {
         if (json_is_string(t) && strcmp(json_string_value(t), want) == 0)
             return root;
         if (json_is_string(t) && strcmp(json_string_value(t), "Alert") == 0)
-            Alert(json_dumps(root, 0)); /* best-effort print */
+            Alert_print(root);
         json_decref(root);
     }
 }
@@ -76,8 +76,9 @@ static int do_alerts(int sock) {
     char *s = json_dumps(req, JSON_COMPACT);
     json_decref(req);
     if (!s) return ERR;
-    send_frame(sock, s, strlen(s));
+    int sent = send_frame(sock, s, strlen(s));
     free(s);
+    if (sent != OK) return ERR;
 
     json_t *root = wait_type(sock, "Query_result");
     if (!root) return ERR;
@@ -87,8 +88,7 @@ static int do_alerts(int sock) {
     else {
         size_t i; json_t *a;
         json_array_foreach(data, i, a) {
-            char *tmp = json_dumps(a, JSON_COMPACT);
-            if (tmp) { Alert(tmp); free(tmp); }
+            Alert_print(a);
         }
     }
     json_decref(root);
@@ -105,18 +105,18 @@ static int do_cmd(int sock) {
     cmd[strcspn(cmd, "\n")] = 0;
 
     if (strcmp(cmd, "reboot") == 0) {
-        send_reboot(sock, id);
-        return Get_reboot(sock);
+        if (send_reboot(sock, id) != OK) return ERR;
+        return Get_reboot(sock, id);
     } else if (strcmp(cmd, "get_status") == 0) {
-        send_get_status(sock, id);
-        return Get_get_status(sock);
+        if (send_get_status(sock, id) != OK) return ERR;
+        return Get_get_status(sock, id);
     } else if (strcmp(cmd, "set_interval") == 0) {
         int iv;
         printf("interval: ");
         if (scanf("%d", &iv) != 1) return ERR;
         getchar();
-        send_set_interval(sock, id, iv);
-        return Get_interval(sock);
+        if (send_set_interval(sock, id, iv) != OK) return ERR;
+        return Get_interval(sock, id);
     }
     printf("Неизвестная команда\n");
     return ERR;

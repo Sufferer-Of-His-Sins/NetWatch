@@ -58,6 +58,21 @@ static void remove_conn(int fd) {
     }
 }
 
+static void mark_device_offline(conn_t *c, MAX_EVENTS_t *ev, const char *reason) {
+    if (c->is_agent != 1 || !c->online || !c->device_id[0]) return;
+    c->online = 0;
+
+    for (int i = 0; i < nconns; i++) {
+        if (&conns[i] != c && conns[i].is_agent == 1 && conns[i].online && strcmp(conns[i].device_id, c->device_id) == 0) return;
+    }
+
+    db_upsert_device(c->device_id, c->type, c->firmware, 0, c->last_seen);
+    json_t *details = json_object();
+    json_object_set_new(details, "reason", json_string(reason));
+    Alert_broadcast(ev, c->device_id, "device_down", details);
+    json_decref(details);
+}
+
 static char *recv_frame(conn_t *c) {
     while (1) {
         if (c->recv_len < 4) {
@@ -344,8 +359,8 @@ int Server(void) {
                 while (1) {
                     char *body = recv_frame(c);
                     if (body == NULL) {
-                        syslog(LOG_INFO, "Connection closed fd=%d device=%s\n",
-                               fd, c->device_id);
+                        syslog(LOG_INFO, "Connection closed fd=%d device=%s\n", fd, c->device_id);
+                        mark_device_offline(c, &maxev, "connection closed");
                         epoll_ctl(epfd, EPOLL_CTL_DEL, fd, NULL);
                         remove_conn(fd);
                         REDUCE_amount_size(&maxev);
@@ -367,14 +382,7 @@ int Server(void) {
                     (now - conns[i].last_seen) > HEARTBEAT_TIMEOUT) {
                     syslog(LOG_WARNING, "Device %s timed out (last_seen %ld s ago)\n",
                            conns[i].device_id, (long)(now - conns[i].last_seen));
-                    conns[i].online = 0;
-                    db_upsert_device(conns[i].device_id, conns[i].type, conns[i].firmware,
-                                    0, conns[i].last_seen);
-
-                    json_t *details = json_object();
-                    json_object_set_new(details, "reason", json_string("heartbeat timeout"));
-                    Alert_broadcast(&maxev, conns[i].device_id, "device_down", details);
-                    json_decref(details);
+                    mark_device_offline(&conns[i], &maxev, "heartbeat timeout");
 
                     int f = conns[i].fd;
                     epoll_ctl(epfd, EPOLL_CTL_DEL, f, NULL);
@@ -389,6 +397,9 @@ int Server(void) {
 
     syslog(LOG_INFO, "Shutting down...\n");
     for (int i = 0; i < nconns; i++) {
+        if (conns[i].is_agent == 1 && conns[i].online && conns[i].device_id[0]){
+            db_upsert_device(conns[i].device_id, conns[i].type, conns[i].firmware, 0, conns[i].last_seen);
+        }
         if (conns[i].last_ports) json_decref(conns[i].last_ports);
         free(conns[i].recv_buf);
         close(conns[i].fd);
